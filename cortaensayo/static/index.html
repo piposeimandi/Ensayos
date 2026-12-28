@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CortaEnsayo</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%82%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">✂️</div>
+          <div>
+            <h1>CortaEnsayo</h1>
+            <p>De un ensayo largo a una canción por archivo</p>
+          </div>
+        </div>
+        <button id="changeVideoBtn" class="btn ghost hidden">Cambiar video</button>
+      </header>
+
+      <main>
+        <section id="dropScreen" class="drop-screen">
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Elegir video del ensayo">
+            <div class="drop-icon" aria-hidden="true">🎬</div>
+            <h2>Arrastrá acá el video del ensayo</h2>
+            <p>o hacé clic para elegirlo desde tu computadora</p>
+            <div class="drop-actions">
+              <button id="pickBtn" class="btn primary">Elegir video…</button>
+              <span>MP4, MOV, MKV, WebM</span>
+            </div>
+            <input id="fileInput" type="file" accept="video/*" hidden />
+            <div id="uploadProgress" class="upload-progress hidden">
+              <div class="progress-bar"><div id="uploadFill" class="progress-fill"></div></div>
+              <span id="uploadLabel">Subiendo video…</span>
+            </div>
+          </div>
+          <div class="features">
+            <div class="feature">
+              <span>🎵</span>
+              <div><strong>Cortá por canción</strong><p>Detecta pausas y ajustá los cortes a mano sobre la onda.</p></div>
+            </div>
+            <div class="feature">
+              <span>🔊</span>
+              <div><strong>Mejorá el volumen</strong><p>Sube el audio si quedó bajo, sin que sature.</p></div>
+            </div>
+            <div class="feature">
+              <span>📁</span>
+              <div><strong>Un archivo por tema</strong><p>Exporta todas las canciones listas para compartir.</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="workspace" class="workspace hidden">
+          <div class="workspace-main">
+            <div class="card preview-card">
+              <div class="video-shell">
+                <video id="player" controls playsinline preload="metadata"></video>
+                <div id="previewWarning" class="preview-warning hidden">
+                  Este formato no se puede previsualizar en el navegador, pero se puede cortar y exportar igual.
+                </div>
+              </div>
+              <div class="video-meta">
+                <span id="metaName" class="meta-name"></span>
+                <span id="metaDuration" class="pill"></span>
+                <span id="metaResolution" class="pill"></span>
+                <span id="metaFps" class="pill"></span>
+                <span id="metaAudio" class="pill"></span>
+              </div>
+            </div>
+
+            <div class="card timeline-card">
+              <div class="timeline-toolbar">
+                <div class="toolbar-left">
+                  <button id="addCutBtn" class="btn secondary" title="Agrega un corte donde está la línea de reproducción">＋ Corte en el cursor</button>
+                  <button id="detectBtn" class="btn secondary" title="Busca pausas y propone cortes entre canciones">✨ Detectar canciones</button>
+                  <select id="sensitivitySelect" class="select small" title="Qué tan sensible es la detección de pausas">
+                    <option value="sensible">Pausas cortas</option>
+                    <option value="normal" selected>Pausas normales</option>
+                    <option value="estricta">Solo silencios largos</option>
+                  </select>
+                  <button id="deleteCutBtn" class="btn danger-ghost hidden" title="Eliminar el corte seleccionado (Supr)">Quitar corte</button>
+                </div>
+                <div class="time-readout">
+                  <strong id="currentTimeLabel">00:00</strong>
+                  <span>/</span>
+                  <span id="totalTimeLabel">00:00</span>
+                </div>
+              </div>
+              <div class="wave-wrap">
+                <canvas id="waveform"></canvas>
+                <div id="waveLoading" class="wave-loading hidden">Analizando audio…</div>
+              </div>
+              <div class="timeline-hint">
+                Hacé clic en la barra para escuchar desde ahí · Arrastrá las líneas naranjas para mover un corte · Seleccioná una línea y usá Supr para quitarla · En la lista podés descartar tramos de tiempo muerto
+              </div>
+            </div>
+
+            <div class="card audio-card">
+              <div class="card-head">
+                <h3>🔊 Audio</h3>
+                <label class="switch">
+                  <input id="enhanceToggle" type="checkbox" checked />
+                  <span class="switch-track"></span>
+                  <span>Mejorar volumen</span>
+                </label>
+              </div>
+              <div id="audioControls" class="audio-grid">
+                <div class="field">
+                  <label for="audioMode">Modo</label>
+                  <select id="audioMode" class="select">
+                    <option value="boost" selected>Subir solo si está bajo</option>
+                    <option value="equalize">Igualar todas al mismo nivel</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="targetSelect">Volumen objetivo</label>
+                  <select id="targetSelect" class="select">
+                    <option value="-14" selected>Fuerte (-14 LUFS) · YouTube y redes</option>
+                    <option value="-16">Equilibrado (-16 LUFS)</option>
+                    <option value="-18">Suave (-18 LUFS)</option>
+                  </select>
+                </div>
+                <div id="loudnessBox" class="loudness-box">Midiendo volumen del video…</div>
+              </div>
+
+              <div class="external-audio">
+                <div class="ext-head">
+                  <strong>🎚️ Editar el audio afuera</strong>
+                  <p>Exportá el WAV de cada canción, mejoralo en tu programa de audio y volvé a pegarlo al video.</p>
+                </div>
+                <label class="check-row">
+                  <input id="exportWavToggle" type="checkbox" />
+                  <span>Exportar también un <strong>WAV</strong> por canción (audio original, sin el ajuste de volumen de la app)</span>
+                </label>
+                <div class="import-row">
+                  <button id="pickAudioBtn" class="btn secondary">Importar audio mejorado…</button>
+                  <span id="audioFileName" class="muted">WAV, FLAC, MP3, M4A</span>
+                </div>
+                <div id="audioCheckBox" class="audio-check hidden"></div>
+                <div id="muxControls" class="mux-controls hidden">
+                  <div class="field">
+                    <label for="muxSongSelect">Pegar este audio en la canción</label>
+                    <select id="muxSongSelect" class="select"></select>
+                  </div>
+                  <div id="muxMatchNote" class="mux-note hidden"></div>
+                  <button id="muxBtn" class="btn primary">Pegar al video y exportar MP4</button>
+                </div>
+                <div id="muxProgress" class="export-progress hidden">
+                  <div class="progress-bar"><div id="muxFill" class="progress-fill"></div></div>
+                  <div id="muxLabel" class="progress-label">Exportando…</div>
+                </div>
+                <div id="muxDone" class="export-done hidden">
+                  <div id="muxSummary" class="done-summary"></div>
+                  <button id="muxOpenFolderBtn" class="btn secondary">Abrir carpeta</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="sidebar">
+            <div class="card songs-card">
+              <div class="card-head">
+                <h3>🎵 Canciones</h3>
+                <span id="segmentCount" class="badge"></span>
+              </div>
+              <div id="songList" class="song-list"></div>
+            </div>
+
+            <div class="card export-card">
+              <div class="card-head">
+                <h3>📤 Exportar</h3>
+              </div>
+              <div class="output-row">
+                <span class="label">Guardar en</span>
+                <code id="outputDir"></code>
+                <button id="changeFolderBtn" class="btn small secondary">Cambiar</button>
+              </div>
+              <label class="check-row export-extra" title="Genera un MP3 por canción con el volumen normalizado al objetivo">
+                <input id="exportMp3Toggle" type="checkbox" />
+                <span>Exportar también un <strong>MP3</strong> por canción (audio normalizado)</span>
+              </label>
+              <button id="exportBtn" class="btn primary export-btn">Exportar canciones</button>
+              <div id="exportProgress" class="export-progress hidden">
+                <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+                <div id="progressLabel" class="progress-label">Exportando…</div>
+              </div>
+              <div id="exportDone" class="export-done hidden">
+                <div id="doneSummary" class="done-summary"></div>
+                <ul id="doneList" class="done-list"></ul>
+                <button id="openFolderBtn" class="btn secondary">Abrir carpeta</button>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </main>
+
+      <div id="toast" class="toast hidden" role="status"></div>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

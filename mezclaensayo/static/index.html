@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MezclaEnsayo</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%9A%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">🎚️</div>
+          <div>
+            <h1>MezclaEnsayo</h1>
+            <p>Separá tu tema en 4 pistas y nivelá el volumen</p>
+          </div>
+        </div>
+        <button id="changeSourceBtn" class="btn ghost hidden">Cambiar archivo</button>
+      </header>
+
+      <main>
+        <section id="dropScreen" class="drop-screen">
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Elegir audio o video para mezclar">
+            <div class="drop-icon" aria-hidden="true">🎚️</div>
+            <h2>Arrastrá acá tu canción o video</h2>
+            <p>o hacé clic para elegirlo desde tu computadora</p>
+            <div class="drop-actions">
+              <button id="pickBtn" class="btn primary">Elegir archivo…</button>
+
+              <div class="model-selector hidden" id="modelSelector">
+                <label class="model-label" for="modelSelect">Modelo Demucs:</label>
+                <select id="modelSelect" aria-label="Modelo de separación Demucs">
+                  <option value="htdemucs">htdemucs (4 pistas base)</option>
+                  <option value="htdemucs_ft">htdemucs_ft (4 pistas fine-tuned)</option>
+                  <option value="htdemucs_6s">htdemucs_6s (6 pistas)</option>
+                </select>
+              </div>
+
+              <span>MP4, MOV, MKV, WAV, MP3, FLAC, M4A</span>
+            </div>
+            <input id="fileInput" type="file" accept="video/*,audio/*" hidden />
+            <div id="uploadProgress" class="upload-progress hidden">
+              <div class="progress-bar"><div id="uploadFill" class="progress-fill"></div></div>
+              <span id="uploadLabel">Subiendo archivo…</span>
+            </div>
+          </div>
+          <div id="separatorWarning" class="warning-box hidden"></div>
+          <div class="features">
+            <div class="feature">
+              <span>🥁</span>
+              <div><strong>Separa en 4 pistas</strong><p>Batería, bajo, guitarras/otros y voces, con inteligencia artificial local.</p></div>
+            </div>
+            <div class="feature">
+              <span>🎚️</span>
+              <div><strong>Balancea y da color</strong><p>Faders en vivo, EQ, compresor, delay, reverb y cadena master (EQ → compresor → limitador).</p></div>
+            </div>
+            <div class="feature">
+              <span>📤</span>
+              <div><strong>Exporta tu mezcla</strong><p>WAV, MP3 o el MP4 original con los mismos efectos aplicados.</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="workspace" class="workspace hidden">
+          <div class="workspace-main">
+            <div class="card status-card">
+              <div class="source-meta">
+                <span id="metaName" class="meta-name"></span>
+                <span id="metaDuration" class="pill"></span>
+                <span id="metaKind" class="pill"></span>
+                <span id="metaResolution" class="pill"></span>
+                <span id="metaAudio" class="pill"></span>
+              </div>
+              <div id="sepProgressBox" class="sep-progress hidden">
+                <div class="sep-head">
+                  <span id="sepStage">Separando pistas…</span>
+                  <strong id="sepPercent">0%</strong>
+                </div>
+                <div class="progress-bar"><div id="sepFill" class="progress-fill"></div></div>
+                <p class="sep-note">
+                  La primera vez descarga el modelo (unos 80 MB) y en CPU puede tardar algunos minutos.
+                  Las siguientes veces reutiliza las pistas ya separadas.
+                </p>
+              </div>
+              <div id="sepError" class="error-box hidden">
+                <span id="sepErrorText"></span>
+                <button id="retrySepBtn" class="btn secondary small">Reintentar</button>
+              </div>
+            </div>
+
+            <div class="card timeline-card">
+              <div class="timeline-toolbar">
+                <div class="toolbar-left">
+                  <button id="playBtn" class="btn primary play-btn" disabled>▶ Reproducir</button>
+                  <button id="stopBtn" class="btn secondary" disabled title="Volver al inicio">⏮</button>
+                  <span class="time-readout">
+                    <strong id="currentTimeLabel">00:00</strong>
+                    <span>/</span>
+                    <span id="totalTimeLabel">00:00</span>
+                  </span>
+                </div>
+                <div class="toolbar-right">
+                  <span class="muted small-text">Vista previa en vivo de la mezcla</span>
+                </div>
+              </div>
+              <div class="wave-wrap">
+                <canvas id="stemsCanvas"></canvas>
+                <div id="waveLoading" class="wave-loading hidden">Analizando las pistas…</div>
+                <div id="wavePlaceholder" class="wave-placeholder">Las pistas aparecen acá cuando termina la separación</div>
+              </div>
+              <div class="timeline-hint">
+                Clic en la onda para saltar a ese punto · Barra espaciadora para reproducir o pausar · Ajustá el volumen de cada pista abajo
+              </div>
+            </div>
+
+            <div class="card mixer-card">
+              <div class="card-head">
+                <h3>🎚️ Mesa de mezcla</h3>
+                <div class="mixer-actions">
+                  <button id="autoLevelBtn" class="btn secondary small" disabled title="Empareja todas las pistas al nivel de la más suave">Igualar niveles</button>
+                  <button id="resetMixBtn" class="btn ghost small" disabled>Restablecer</button>
+                </div>
+              </div>
+              <div id="mixerStrips" class="mixer-strips"></div>
+              <p class="mixer-hint">
+                Cada pista muestra su volumen medido en LUFS. “Igualar niveles” empareja todas al nivel de la más suave
+                y la normalización final vuelve a subir la mezcla completa. El botón <strong>FX</strong> abre los efectos de cada pista
+                (EQ → compresor → delay → reverb) y de la tira <strong>Master</strong>; todo se escucha en vivo y se replica en la exportación.
+              </p>
+              <div id="fxPanel" class="fx-panel hidden" aria-label="Efectos de la pista">
+                <div class="fx-head">
+                  <div class="fx-title">
+                    <span id="fxDot" class="stem-dot"></span>
+                    <strong id="fxTitle">Efectos</strong>
+                    <span id="fxSubtitle" class="fx-subtitle"></span>
+                  </div>
+                  <button id="fxCloseBtn" type="button" class="btn ghost small">Cerrar</button>
+                </div>
+                <div id="fxTabs" class="fx-tabs" role="tablist"></div>
+                <div id="fxBody" class="fx-body"></div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="sidebar">
+            <div class="card export-card">
+              <div class="card-head">
+                <h3>📤 Exportar mezcla</h3>
+              </div>
+              <div class="output-row">
+                <span class="label">Guardar en</span>
+                <code id="outputDir"></code>
+                <button id="changeFolderBtn" class="btn small secondary">Cambiar</button>
+              </div>
+              <div class="field">
+                <label>Formatos</label>
+                <label class="check-row">
+                  <input id="fmtWav" type="checkbox" checked />
+                  <span><strong>WAV</strong> 24 bits, 44.1 kHz (calidad máxima)</span>
+                </label>
+                <label class="check-row">
+                  <input id="fmtMp3" type="checkbox" checked />
+                  <span><strong>MP3</strong> 320 kbps</span>
+                </label>
+                <label id="fmtMp4Row" class="check-row">
+                  <input id="fmtMp4" type="checkbox" checked />
+                  <span><strong>MP4</strong> con el video original y la mezcla nueva</span>
+                </label>
+              </div>
+              <label class="check-row">
+                <input id="normalizeToggle" type="checkbox" checked />
+                <span>Normalizar la mezcla final (limitador incluido)</span>
+              </label>
+              <div id="targetField" class="field">
+                <label for="targetSelect">Volumen objetivo</label>
+                <select id="targetSelect" class="select">
+                  <option value="-14" selected>Fuerte (-14 LUFS) · YouTube y redes</option>
+                  <option value="-16">Equilibrado (-16 LUFS)</option>
+                  <option value="-18">Suave (-18 LUFS)</option>
+                </select>
+              </div>
+              <button id="exportBtn" class="btn primary export-btn" disabled>Exportar mezcla</button>
+              <div id="exportProgress" class="export-progress hidden">
+                <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+                <div id="progressLabel" class="progress-label">Exportando…</div>
+              </div>
+              <div id="exportDone" class="export-done hidden">
+                <div id="doneSummary" class="done-summary"></div>
+                <ul id="doneList" class="done-list"></ul>
+                <button id="openFolderBtn" class="btn secondary">Abrir carpeta</button>
+              </div>
+            </div>
+
+            <div class="card tips-card">
+              <h3>💡 Para tener en cuenta</h3>
+              <ul>
+                <li>La separación corre en tu máquina: nada se sube a internet.</li>
+                <li>La primera canción tarda más porque descarga el modelo.</li>
+                <li>Si venís de CortaEnsayo, podés traer el WAV o el MP4 de cada canción.</li>
+                <li>Los efectos y el master se procesan en vivo en el navegador; al exportar, FFmpeg reproduce la misma cadena.</li>
+                <li>El limitador del master trabaja a −1 dBFS. Si activás “Normalizar”, el volumen final se mide y ajusta recién al exportar.</li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+      </main>
+
+      <div id="toast" class="toast hidden" role="status"></div>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

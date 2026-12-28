@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=MezclaEnsayo
+Comment=Separar un tema en 4 pistas y nivelar el volumen
+Exec=/home/adrian/Proyectos/Ensayos/mezclaensayo/mezclaensayo.sh
+Icon=/home/adrian/Proyectos/Ensayos/mezclaensayo/icon.svg
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupNotify=true

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=CortaEnsayo
+Comment=Cortar videos de ensayos en canciones y mejorar el audio
+Exec=/home/adrian/Proyectos/Ensayos/cortaensayo/cortaensayo.sh
+Icon=/home/adrian/Proyectos/Ensayos/cortaensayo/icon.svg
+Terminal=false
+Categories=AudioVideo;Video;Audio;
+StartupNotify=true
