@@ -647,8 +647,16 @@
     els.sepProgressBox.classList.remove("hidden");
     setSepProgress({ stage: "Preparando la separación", percent: 1 });
     els.wavePlaceholder.classList.remove("hidden");
+    // Leer modelo elegido
+    const modelSelect = els.modelSelector && !els.modelSelector.classList.contains("hidden") ?
+      document.getElementById("modelSelect") : null;
+    const chosenModel = modelSelect ? modelSelect.value : "htdemucs";
+
     try {
-      const res = await apiJson(`/api/session/${s.id}/separate`, { method: "POST" });
+      const res = await apiJson(`/api/session/${s.id}/separate`, {
+        method: "POST",
+        body: { model: chosenModel }
+      });
       if (res.ready) {
         state.session = res.session;
         await loadStems();
